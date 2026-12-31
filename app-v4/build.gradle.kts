@@ -110,7 +110,13 @@ dependencies {
     "djiImplementation"(project(":adapter-dji-v4"))
     "djiImplementation"(libs.dji.sdk.v4) {
         exclude(module = "library-anti-distortion") // as DJI's sample does
+        // DJI 4.18 bundles Bouncy Castle 1.57, which has known unsafe-deserialization CVEs.
+        // Replace its legacy coordinates with the supported Java 5–8 line, compatible with minSdk 23.
+        exclude(group = "org.bouncycastle", module = "bcprov-jdk15on")
+        exclude(group = "org.bouncycastle", module = "bcpkix-jdk15on")
     }
+    "djiImplementation"("org.bouncycastle:bcprov-jdk15to18:1.87")
+    "djiImplementation"("org.bouncycastle:bcpkix-jdk15to18:1.87")
     "djiCompileOnly"(libs.dji.sdk.v4.provided)
     // DJI's UI Library: camera view, camera settings, status, dashboard, take-off/RTH, pre-flight checklist.
     // Its POM drags in its own SDK (4.16.2) and three map SDKs for its MapWidget, which we don't use
