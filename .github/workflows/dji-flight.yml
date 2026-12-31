@@ -42,9 +42,34 @@ jobs:
           name: test-reports
           path: "**/build/reports/tests/"
 
+  # The flavour that packages DJI's SDK, without secrets: no signing key, an empty DJI app key,
+  # nothing uploaded. It proves the build and the dependency graph, not SDK registration or flight.
+  dji-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check Bouncy Castle in the dji runtime graphs
+        run: ./gradlew :app-v4:verifyDjiRuntimeDependencies
+      # Report only (docs/20-dependency-checks.md): read the log for Wire's version and origin.
+      - name: Report where Wire comes from (v4 and v5)
+        run: ./gradlew :app-v4:reportWireOrigin :app-v5:reportWireOrigin
+      - name: Build the DJI v4 app (debug, and unsigned release through R8)
+        run: |
+          ./gradlew :app-v4:assembleDjiDebug :app-v4:assembleDjiRelease
+          test -n "$(find app-v4/build/outputs/apk/dji/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$(find app-v4/build/outputs/apk/dji/release -maxdepth 1 -type f -name '*-unsigned.apk' -print -quit)"
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: [test, dji-build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

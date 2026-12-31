@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 
 plugins {
     alias(libs.plugins.android.application)
@@ -11,6 +12,7 @@ fun prop(name: String): String? = (findProperty(name) as String?) ?: System.gete
 val djiApiKey: String = prop("DJI_API_KEY") ?: ""
 // Debug builds only: the local stack for the "Use local dev stack" setup button. 10.0.2.2 = the host, from an emulator.
 val devBlenderUrl: String = prop("BLENDER_URL") ?: "http://10.0.2.2:8000"
+val bouncyCastleVersion = "1.87"
 
 android {
     namespace = "org.openutm.djiflight.app.v4"
@@ -115,8 +117,9 @@ dependencies {
         exclude(group = "org.bouncycastle", module = "bcprov-jdk15on")
         exclude(group = "org.bouncycastle", module = "bcpkix-jdk15on")
     }
-    "djiImplementation"("org.bouncycastle:bcprov-jdk15to18:1.87")
-    "djiImplementation"("org.bouncycastle:bcpkix-jdk15to18:1.87")
+    // verifyDjiRuntimeDependencies (below) checks the result in the resolved graphs.
+    "djiImplementation"("org.bouncycastle:bcprov-jdk15to18:$bouncyCastleVersion")
+    "djiImplementation"("org.bouncycastle:bcpkix-jdk15to18:$bouncyCastleVersion")
     "djiCompileOnly"(libs.dji.sdk.v4.provided)
     // DJI's UI Library: camera view, camera settings, status, dashboard, take-off/RTH, pre-flight checklist.
     // Its POM drags in its own SDK (4.16.2) and three map SDKs for its MapWidget, which we don't use
@@ -136,6 +139,39 @@ dependencies {
     "djiImplementation"(libs.androidx.constraintlayout)
 
     "simImplementation"(project(":adapter-fake"))
+}
+
+apply(from = rootProject.file("gradle/wire-origin.gradle.kts"))
+
+/**
+ * Checks what Gradle resolves for the packaged `dji` flavour, debug and release. The excludes above
+ * cover only the direct DJI SDK dependency, so another path to the legacy artifacts must fail here.
+ */
+tasks.register("verifyDjiRuntimeDependencies") {
+    group = "verification"
+    description = "Fails if the dji runtime graphs contain legacy Bouncy Castle or miss its replacement."
+    doLast {
+        listOf("djiDebugRuntimeClasspath", "djiReleaseRuntimeClasspath").forEach { name ->
+            val result = configurations.getByName(name).incoming.resolutionResult
+            val unresolved = result.allDependencies.filterIsInstance<UnresolvedDependencyResult>()
+            check(unresolved.isEmpty()) { "$name: unresolved dependencies: ${unresolved.joinToString { it.attempted.displayName }}" }
+
+            val versions = result.allComponents.mapNotNull { it.moduleVersion }.associate { "${it.group}:${it.name}" to it.version }
+            check("com.dji:dji-sdk" in versions) { "$name: com.dji:dji-sdk is missing, so this is not the DJI graph" }
+            listOf("bcprov", "bcpkix").forEach { artifact ->
+                val legacy = "org.bouncycastle:$artifact-jdk15on"
+                check(legacy !in versions) {
+                    "$name: $legacy:${versions[legacy]} is back; find its path with " +
+                        "./gradlew :app-v4:dependencyInsight --configuration $name --dependency $artifact-jdk15on"
+                }
+                val replacement = "org.bouncycastle:$artifact-jdk15to18"
+                check(versions[replacement] == bouncyCastleVersion) {
+                    "$name: expected $replacement:$bouncyCastleVersion, resolved ${versions[replacement] ?: "nothing"}"
+                }
+            }
+            println("$name: no bcprov/bcpkix-jdk15on; bcprov/bcpkix-jdk15to18 $bouncyCastleVersion")
+        }
+    }
 }
 
 /**
