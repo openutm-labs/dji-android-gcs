@@ -44,6 +44,7 @@ For developers, follow [Build and test](#build-and-test) below. The simulator ca
 - [Install, configure and distribute the APKs](docs/17-panama-apk-distribution.md)
 - [Default street maps and offline packs](docs/18-default-maps.md)
 - [Bench and field test plan](docs/14-dji-field-test-plan.md)
+- [Dependency checks and open findings for the DJI builds](docs/20-dependency-checks.md)
 - [Changelog](CHANGELOG.md)
 
 ## Repository layout
@@ -148,7 +149,7 @@ Or build one app at a time:
 ./gradlew :app-v5:assembleRelease :app-v5:releaseChannel
 ```
 
-`-Popenutm.slimNative=true` leaves the SDK's live-streaming libraries out of the v5 APK (about 45 MB); not the default until checked on an aircraft. `.github/workflows/dji-flight.yml` runs the tests on every push and builds signed releases on a `v*` tag (secrets listed in the file).
+`-Popenutm.slimNative=true` leaves the SDK's live-streaming libraries out of the v5 APK (about 45 MB); not the default until checked on an aircraft. `.github/workflows/dji-flight.yml` runs the tests and builds the v4 DJI app without secrets on pull requests and pushes to `main`, and builds signed releases on a `v*` tag (secrets listed in the file).
 
 ## Translations
 Every screen's text is in `app-common/src/main/res/values/strings_*.xml`. A language is a copy of those files in `values-<code>/` (`values-fr/`, `values-es/`, `values-pt-rBR/`), translated; strings left out stay English. The warnings from the core (`strings_advisories.xml`) are generated from the core's own English by `python3 -I tools/i18n/advisory_strings.py`; translate the generated file's copy, not the core. Debug builds offer Android's pseudo-languages (Settings → System → Languages, "English (XA)") to check every screen with longer text.

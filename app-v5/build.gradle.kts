@@ -109,6 +109,8 @@ dependencies {
     debugCompileOnly(libs.dji.wpmzsdk)
 }
 
+apply(from = rootProject.file("gradle/wire-origin.gradle.kts"))
+
 /**
  * `./gradlew :app-v5:assembleRelease :app-v5:releaseChannel` copies the release APK to
  * build/release-channel/ and writes latest.json for the in-app update check. v5 controllers get
